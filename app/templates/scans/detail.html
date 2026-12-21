@@ -1,0 +1,166 @@
+{# app/templates/scans/detail.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}Scan #{{ scan.id }}{% endblock %}
+{% block page_title %}Scan #{{ scan.id }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <a href="{{ url_for('scans.list_scans') }}">Scan History</a>
+    <span class="crumb-sep">/</span>
+    <span>Scan #{{ scan.id }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Scan #{{ scan.id }}</h1>
+        <p>Target: <a href="{{ url_for('targets.view_target', target_id=target.id) }}">{{ target.name }}</a>
+            <span class="text-muted text-mono" style="font-size:12px;">— {{ target.url }}</span>
+        </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if scan.status in ('PENDING', 'RUNNING') %}
+        <form method="POST" action="{{ url_for('scans.cancel', scan_id=scan.id) }}" style="display:inline;"
+              onsubmit="return confirm('Cancel this scan?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger">✕ Cancel Scan</button>
+        </form>
+        {% endif %}
+        {% if sibling_scans %}
+        <a href="{{ url_for('scans.compare_scans', old_id=sibling_scans[0].id, new_id=scan.id) }}"
+           class="btn btn-secondary">⇄ Compare</a>
+        {% endif %}
+        {% if scan.status == 'COMPLETE' %}
+        <a href="{{ url_for('reports.generate_report', scan_id=scan.id) }}" class="btn btn-primary">⬇ PDF Report</a>
+        {% endif %}
+        <a href="{{ url_for('scans.list_scans') }}" class="btn btn-secondary">← All Scans</a>
+    </div>
+</div>
+
+{% set is_active = scan.status in ('PENDING', 'RUNNING') %}
+{% if is_active %}
+<div id="scan-progress-banner" class="flash info" style="align-items:flex-start; flex-direction:column; gap:8px; margin-bottom:18px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+        <div class="spinner"></div>
+        <strong>Scan is <span id="scan-status-badge" data-scan-status>{{ scan.status }}</span></strong>
+        — <span id="scan-stage-label" class="stage-label">{{ scan.scan_stage or 'Starting...' }}</span>
+    </div>
+    <div class="progress-track" style="width:100%;">
+        <div id="scan-progress-bar" style="width:{{ scan.scan_progress or 0 }}%;"></div>
+    </div>
+    <div style="font-size:11px; color:var(--text-muted);">
+        Progress: <span id="scan-progress-pct">{{ scan.scan_progress or 0 }}%</span>
+        — <span data-scan-vuln-count>{{ vulnerabilities|length }}</span> finding(s) so far. Auto-updating every 3s.
+    </div>
+</div>
+{% else %}
+<div id="scan-progress-banner" style="display:none; margin-bottom:18px;" class="flash success"></div>
+{% endif %}
+
+<!-- Metadata Card -->
+<div class="card" style="margin-bottom:18px;">
+    <div class="card-header">
+        <span class="card-title">Scan Details</span>
+        <span class="badge badge-info" style="margin-left:auto;" data-scan-status>{{ scan.status }}</span>
+    </div>
+    <table class="wg-table kv-table">
+        <tr><td>Scan Type</td><td><span class="badge badge-info">{{ scan.scan_type.upper() }}</span></td></tr>
+        <tr><td>Status</td><td><span class="status-dot {{ scan.status.lower() }}"></span> {{ scan.status }}</td></tr>
+        <tr><td>Target URL</td><td class="text-mono">{{ target.url }}</td></tr>
+        <tr><td>Created</td><td class="text-muted">{{ scan.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}</td></tr>
+        <tr><td>Started</td><td class="text-muted">{{ scan.started_at.strftime('%Y-%m-%d %H:%M:%S UTC') if scan.started_at else '—' }}</td></tr>
+        <tr><td>Completed</td><td class="text-muted">{{ scan.completed_at.strftime('%Y-%m-%d %H:%M:%S UTC') if scan.completed_at else '—' }}</td></tr>
+        <tr><td>Total Findings</td><td><strong data-scan-vuln-count>{{ vulnerabilities|length }}</strong></td></tr>
+        {% if scan.error_message %}
+        <tr><td>Error / Details</td><td style="color:#fca5a5;">{{ scan.error_message }}</td></tr>
+        {% endif %}
+    </table>
+</div>
+
+<!-- Per-Scanner Summary (honest outcome for Nmap vs ZAP) -->
+{% if scanner_summary %}
+<div class="card" style="margin-bottom:18px;">
+    <div class="card-header"><span class="card-title">Scanner Execution Outcomes</span></div>
+    <div class="grid-2">
+        {% for s_name, s_info in scanner_summary.items() %}
+        <div style="padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--bg-secondary);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>{{ s_name.upper() }}</strong>
+                <span class="badge badge-{{ 'connected' if s_info.ok else 'error' }}">{{ s_info.status }}</span>
+            </div>
+            <div class="text-muted" style="font-size:12px; margin-top:6px;">
+                Findings: <strong>{{ s_info.findings }}</strong>
+                {% if s_info.error %}<br><span style="color:#fca5a5;">{{ s_info.error }}</span>{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Separated Findings Sections -->
+{% macro render_findings_table(items, section_title) %}
+<div class="card" style="padding:0; margin-bottom:18px;">
+    <div class="card-header" style="padding:16px 20px;">
+        <span class="card-title">{{ section_title }} ({{ items|length }})</span>
+    </div>
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead>
+                <tr>
+                    <th>Finding</th>
+                    <th>Severity</th>
+                    <th>Classification</th>
+                    <th>Endpoint</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for vuln in items %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=vuln.id) }}">{{ vuln.name }}</a>
+                        {% if vuln.cwe_id %}<span class="code-inline">{{ vuln.cwe_id }}</span>{% endif %}
+                    </td>
+                    <td>
+                        {% set s = vuln.severity.lower() %}
+                        <span class="badge badge-{{ s if s in ('critical','high','medium','low') else 'info' }}">{{ vuln.severity }}</span>
+                    </td>
+                    <td class="text-muted">{{ vuln.finding_classification or 'Potential' }}</td>
+                    <td class="text-mono text-muted truncate" style="max-width:220px;">{{ vuln.affected_url or '—' }}</td>
+                    <td class="text-muted">{{ vuln.status }}</td>
+                    <td><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=vuln.id) }}" class="btn btn-secondary btn-sm">Detail</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endmacro %}
+
+{% if nmap_vulns %}{{ render_findings_table(nmap_vulns, "Nmap Port & Service Observations") }}{% endif %}
+{% if zap_vulns %}{{ render_findings_table(zap_vulns, "OWASP ZAP Web Findings") }}{% endif %}
+{% if other_vulns %}{{ render_findings_table(other_vulns, "Recorded Findings") }}{% endif %}
+
+{% if not vulnerabilities %}
+<div class="card">
+    <div class="empty-state">
+        <h3>{{ 'Scan in progress' if is_active else ('Scan did not complete' if scan.status in ('FAILED','TIMEOUT','CANCELLED') else 'No findings recorded') }}</h3>
+        <p>{{ scan.error_message if scan.error_message else 'No vulnerability records are stored for this scan.' }}</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if is_active %}
+<script src="{{ url_for('static', filename='js/scan_poll.js') }}"></script>
+<script>
+  startScanPolling({{ scan.id }}, {{ scan.status | tojson }});
+</script>
+{% endif %}
+{% endblock %}

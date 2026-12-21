@@ -1,0 +1,209 @@
+{# app/templates/vulnerabilities/detail.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}{{ vuln.name }}{% endblock %}
+{% block page_title %}Vulnerability Intelligence Detail{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <a href="{{ url_for('vulnerabilities.list_vulns') }}">Vulnerabilities</a>
+    <span class="crumb-sep">/</span>
+    <span>#{{ vuln.id }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ vuln.name }}</h1>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+            {% set s = vuln.severity.lower() %}
+            <span class="badge badge-{{ s if s in ('critical','high','medium','low') else 'info' }}">{{ vuln.severity }}</span>
+            <span class="badge badge-warning">{{ vuln.finding_classification or 'Potential' }}</span>
+            {% if vuln.cwe_id %}<span class="badge badge-info">{{ vuln.cwe_id }}</span>{% endif %}
+            {% if vuln.scanner_source %}<span class="badge badge-info">Source: {{ vuln.scanner_source.upper() }}</span>{% endif %}
+            {% if vuln.ml_cluster_label %}<span class="badge badge-info" title="Unsupervised text-similarity cluster">🧮 {{ vuln.ml_cluster_label }}</span>{% endif %}
+        </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if guide %}
+        <a href="{{ url_for('remediation.detail', slug=guide.slug) }}" class="btn btn-primary">🩹 Remediation Guide</a>
+        {% endif %}
+        <a href="{{ url_for('http_analysis.view', vuln_id=vuln.id) }}" class="btn btn-secondary">🔬 HTTP Analysis</a>
+        <a href="{{ url_for('vulnerabilities.list_vulns') }}" class="btn btn-secondary">← Back</a>
+    </div>
+</div>
+
+<!-- Intelligence Summary Table -->
+<div class="card" style="margin-bottom:18px;">
+    <div class="card-header"><span class="card-title">Finding Details</span></div>
+    <table class="wg-table kv-table">
+        <tr><td>Target</td><td><a href="{{ url_for('targets.view_target', target_id=target.id) }}">{{ target.name }}</a> (Scan <a href="{{ url_for('scans.view_scan', scan_id=scan.id) }}">#{{ scan.id }}</a>)</td></tr>
+        <tr><td>Affected Endpoint</td><td class="text-mono">{{ vuln.affected_url or '—' }}</td></tr>
+        <tr><td>HTTP Method / Parameter</td><td class="text-mono">{{ vuln.http_method or '—' }} / {{ vuln.parameter or '—' }}</td></tr>
+        <tr><td>Category</td><td>{{ vuln.category or '—' }}</td></tr>
+        <tr><td>OWASP Category</td><td>{{ vuln.owasp_category or '—' }}</td></tr>
+        <tr><td>CWE Reference</td><td class="text-mono">{{ vuln.cwe_id or '—' }}</td></tr>
+        <tr><td>Confidence</td><td>{{ vuln.confidence or 'Not assessed' }}</td></tr>
+        <tr><td>Classification</td><td>{{ vuln.finding_classification or 'Potential' }} <span class="text-muted" style="font-size:11px;">(manual review recommended before confirming)</span></td></tr>
+        <tr><td>Scanner Source</td><td>{{ (vuln.scanner_source or 'legacy').upper() }} {% if vuln.plugin_id %}(Plugin {{ vuln.plugin_id }}){% endif %}</td></tr>
+        <tr><td>Detected On</td><td>{{ vuln.found_at.strftime('%Y-%m-%d %H:%M UTC') }}</td></tr>
+        <tr><td>Current Status</td><td><strong>{{ vuln.status }}</strong></td></tr>
+        {% if vuln.retest_result %}
+        <tr><td>Last Retest Result</td><td><span class="badge badge-{{ 'connected' if vuln.retest_result == 'Fixed & Verified' else 'warning' }}">{{ vuln.retest_result }}</span> {% if vuln.retest_date %}on {{ vuln.retest_date.strftime('%Y-%m-%d %H:%M UTC') }}{% endif %}</td></tr>
+        {% endif %}
+    </table>
+</div>
+
+<div class="grid-2" style="margin-bottom:18px;">
+    <div class="card">
+        <div class="card-header"><span class="card-title">Description &amp; Impact</span></div>
+        <p style="font-size:13px; line-height:1.7;">{{ vuln.description or 'No description recorded.' }}</p>
+        {% if vuln.potential_impact %}
+        <p style="font-size:13px; line-height:1.7; margin-top:10px; color:#fca5a5;"><strong>Potential Impact:</strong> {{ vuln.potential_impact }}</p>
+        {% endif %}
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Recommended Remediation &amp; Verification</span>
+            {% if guide %}
+            <a href="{{ url_for('remediation.detail', slug=guide.slug) }}" class="btn btn-secondary btn-sm" style="margin-left:auto;">Full Code Examples →</a>
+            {% endif %}
+        </div>
+        <p style="font-size:13px; line-height:1.7; color:var(--green);">{{ vuln.solution or 'Consult the Remediation Center for tailored guidance.' }}</p>
+        {% if vuln.verification_steps %}
+        <p style="font-size:12.5px; line-height:1.7; margin-top:10px; color:var(--text-secondary);"><strong>Verification:</strong> {{ vuln.verification_steps }}</p>
+        {% endif %}
+        {% if vuln.references %}
+        <p style="font-size:11.5px; color:var(--text-muted); font-family:var(--font-mono); margin-top:10px; word-break:break-word;">{{ vuln.references }}</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Remediation Tracking & Retesting -->
+<div class="card" style="margin-bottom:18px;">
+    <div class="card-header"><span class="card-title">Remediation Workflow &amp; Retest Verification</span></div>
+    <p class="text-muted" style="font-size:12px; margin-bottom:14px;">
+        Workflow: <strong>Open → In Progress → Fixed → Retested → Closed</strong>.
+        Moving to <em>Retested</em> or <em>Closed</em> requires a recorded retest verification result (or comparing against a newer completed scan).
+    </p>
+    <form method="POST" action="{{ url_for('vulnerabilities.update_status', vuln_id=vuln.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="grid-3">
+            <div class="form-group">
+                <label class="form-label" for="status">Remediation Status</label>
+                <select id="status" name="status">
+                    {% for st in all_statuses %}
+                    <option value="{{ st }}" {% if vuln.status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="finding_classification">Classification</label>
+                <select id="finding_classification" name="finding_classification">
+                    {% for cl in all_classifications %}
+                    <option value="{{ cl }}" {% if (vuln.finding_classification or 'Potential') == cl %}selected{% endif %}>{{ cl }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="retest_result">Retest Verification Result</label>
+                <select id="retest_result" name="retest_result">
+                    <option value="">— Not recorded —</option>
+                    {% for opt in retest_options %}
+                    <option value="{{ opt }}" {% if vuln.retest_result == opt %}selected{% endif %}>{{ opt }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        {% if retest_scans %}
+        <div class="form-group">
+            <label class="form-label" for="retest_scan_id">Verify Against Newer Completed Scan (optional)</label>
+            <select id="retest_scan_id" name="retest_scan_id">
+                <option value="">— Manual retest result —</option>
+                {% for rs in retest_scans %}
+                <option value="{{ rs.id }}">Scan #{{ rs.id }} ({{ rs.scan_type.upper() }}) — {{ rs.completed_at.strftime('%Y-%m-%d %H:%M') if rs.completed_at else '' }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="form-group">
+            <label class="form-label" for="remediation_notes">Remediation / Retest Notes</label>
+            <textarea id="remediation_notes" name="remediation_notes" rows="3" placeholder="Document code change, ticket reference, or verification evidence...">{{ vuln.remediation_notes or '' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Status &amp; Log History</button>
+    </form>
+
+    {% if history %}
+    <div style="margin-top:20px;">
+        <div class="card-title" style="font-size:13px; margin-bottom:10px;">Remediation History</div>
+        <div class="table-responsive">
+            <table class="wg-table">
+                <thead><tr><th>Date</th><th>Transition</th><th>Retest</th><th>Notes</th></tr></thead>
+                <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td class="text-muted">{{ h.changed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>{{ h.old_status }} → <strong>{{ h.new_status }}</strong></td>
+                        <td>{{ h.retest_result or '—' }}</td>
+                        <td class="text-muted">{{ h.notes or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Evidence Files -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">Evidence Files ({{ evidence_list | length }})</span>
+    </div>
+    {% if evidence_list %}
+    <div class="table-responsive" style="margin-bottom:16px;">
+        <table class="wg-table">
+            <thead><tr><th>Filename</th><th>Type</th><th>Size</th><th>Notes</th><th>Uploaded</th><th></th></tr></thead>
+            <tbody>
+                {% for ev in evidence_list %}
+                <tr>
+                    <td>{{ ev.original_filename }}</td>
+                    <td class="text-muted">{{ ev.file_type.upper() }}</td>
+                    <td class="text-muted">{{ (ev.file_size / 1024) | round(1) }} KB</td>
+                    <td class="text-muted">{{ ev.notes or '—' }}</td>
+                    <td class="text-muted">{{ ev.uploaded_at.strftime('%Y-%m-%d') }}</td>
+                    <td style="display:flex; gap:6px;">
+                        <a href="{{ url_for('evidence.download', evidence_id=ev.id) }}" class="btn btn-secondary btn-sm">⬇ Download</a>
+                        <form method="POST" action="{{ url_for('evidence.delete', evidence_id=ev.id) }}"
+                              onsubmit="return confirm('Delete this evidence file?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted" style="font-size:13px; margin-bottom:14px;">No evidence files attached yet.</p>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('evidence.upload') }}" enctype="multipart/form-data" class="filter-bar" style="margin-bottom:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="vulnerability_id" value="{{ vuln.id }}">
+        <input type="hidden" name="scan_id" value="{{ scan.id }}">
+        <div class="form-group" style="flex:1; min-width:200px;">
+            <label class="form-label">Attach Evidence</label>
+            <input type="file" name="file" accept=".png,.jpg,.jpeg,.gif,.pdf,.txt" required>
+        </div>
+        <div class="form-group" style="flex:2; min-width:200px;">
+            <label class="form-label">Notes (optional)</label>
+            <input type="text" name="notes" placeholder="Brief description..." maxlength="256">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">📎 Upload</button>
+    </form>
+</div>
+{% endblock %}

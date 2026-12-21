@@ -1,0 +1,228 @@
+{#
+  app/templates/system_health/index.html
+  System Health Center — checks runtime, DB, Nmap, ZAP, ML, PDF, dependencies.
+  Never exposes API keys, SECRET_KEY, or .env contents.
+  Developed by Bhimani Hub.
+#}
+{% extends "base.html" %}
+{% block title %}System Health{% endblock %}
+{% block page_title %}System Health Center{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <span>System Health</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>System Health Center</h1>
+        <p>Live readiness status for runtime components, scanner integrations, ML, and reporting</p>
+    </div>
+    <div class="health-actions">
+        <a href="{{ url_for('system_health.index') }}" class="btn btn-primary">↻ Check Again</a>
+        <button type="button" class="btn btn-secondary" id="btnTestNmap">Test Nmap</button>
+        <button type="button" class="btn btn-secondary" id="btnTestZap">Test ZAP Connection</button>
+    </div>
+</div>
+
+<div id="healthTestResult" class="flash info" style="display:none; margin-bottom:16px;" role="status" aria-live="polite"></div>
+
+<!-- Top Summary Cards -->
+<div class="stat-grid-wide">
+    <div class="stat-card">
+        <div class="stat-label">Python Runtime</div>
+        <div class="stat-value cyan" style="font-size:20px;">{{ health.python.version }}</div>
+        <div class="text-muted" style="font-size:11px;">{{ health.python.platform }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Flask App</div>
+        <div class="stat-value green" style="font-size:20px;">{{ health.flask.version }}</div>
+        <div class="text-muted" style="font-size:11px;">{{ health.flask.env }} · CSRF {{ 'ON' if health.flask.csrf_enabled else 'OFF' }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Database</div>
+        <div class="stat-value {{ 'green' if health.database.ok else 'red' }}" style="font-size:20px;">{{ health.database.status }}</div>
+        <div class="text-muted" style="font-size:11px;">{{ health.database.table_count }} tables</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Nmap Scanner</div>
+        <div class="stat-value {{ 'green' if health.nmap.installed else 'amber' }}" style="font-size:20px;">{{ health.nmap.status }}</div>
+        <div class="text-muted" style="font-size:11px;">{{ health.nmap.version or 'Not detected' }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">OWASP ZAP API</div>
+        <div class="stat-value {{ 'green' if health.zap.api_connected else 'amber' }}" style="font-size:20px;">{{ health.zap.api_status }}</div>
+        <div class="text-muted" style="font-size:11px;">{{ health.zap.version or 'Localhost only' }}</div>
+    </div>
+</div>
+
+<!-- Scanner Integrations -->
+<div class="grid-2" style="margin-bottom:20px;">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Nmap Port Scanner</span>
+            <span class="badge badge-{{ health.nmap.status.lower() }}" style="margin-left:auto;">{{ health.nmap.status }}</span>
+        </div>
+        <table class="wg-table kv-table">
+            <tr><td>Status</td><td>{{ health.nmap.message }}</td></tr>
+            <tr><td>Version</td><td class="text-mono">{{ health.nmap.version or '—' }}</td></tr>
+            <tr><td>Path</td><td class="text-mono" style="word-break:break-all;">{{ health.nmap.path or 'Not found' }}</td></tr>
+        </table>
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="{{ health.downloads.nmap }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+                ↗ Open Official Nmap Download Page
+            </a>
+        </div>
+        {% if not health.nmap.installed %}
+        <div style="margin-top:14px; padding:12px; border-radius:6px; background:var(--bg-secondary); font-size:12px;">
+            <strong>Windows Installation Steps:</strong>
+            <ol style="margin:6px 0 0 18px; line-height:1.7; color:var(--text-secondary);">
+                <li>Download the official Windows installer from <a href="{{ health.downloads.nmap }}" target="_blank" rel="noopener noreferrer">nmap.org/download.html</a>.</li>
+                <li>Install with default options (ensuring Nmap is added to your system <code>PATH</code>).</li>
+                <li>Close and reopen your terminal, then click <strong>Test Nmap</strong> above.</li>
+            </ol>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">OWASP ZAP Web Scanner</span>
+            <span class="badge badge-{{ health.zap.api_status.lower() }}" style="margin-left:auto;">{{ health.zap.api_status }}</span>
+        </div>
+        <table class="wg-table kv-table">
+            <tr><td>Install Status</td><td><span class="badge badge-{{ health.zap.install_status.lower() }}">{{ health.zap.install_status }}</span></td></tr>
+            <tr><td>API Endpoint</td><td class="text-mono">{{ health.zap.base_url }}</td></tr>
+            <tr><td>API Key</td><td>{{ 'Configured (hidden)' if health.zap.api_key_configured else 'Not configured' }}</td></tr>
+            <tr><td>Version</td><td class="text-mono">{{ health.zap.version or '—' }}</td></tr>
+            <tr><td>API Details</td><td>{{ health.zap.message }}</td></tr>
+        </table>
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="{{ health.downloads.zap }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+                ↗ Open Official ZAP Download Page
+            </a>
+        </div>
+        {% if not health.zap.api_connected %}
+        <div style="margin-top:14px; padding:12px; border-radius:6px; background:var(--bg-secondary); font-size:12px;">
+            <strong>Windows Installation &amp; Local API Setup:</strong>
+            <ol style="margin:6px 0 0 18px; line-height:1.7; color:var(--text-secondary);">
+                <li>Download OWASP ZAP from <a href="{{ health.downloads.zap }}" target="_blank" rel="noopener noreferrer">zaproxy.org/download/</a>.</li>
+                <li>Open ZAP → <em>Tools → Options → API</em> and keep it bound to <code>localhost:8080</code>.</li>
+                <li>Copy your API key into your private <code>.env</code> file as <code>ZAP_API_KEY</code> (never commit <code>.env</code>).</li>
+                <li>Keep ZAP running locally and click <strong>Test ZAP Connection</strong> above.</li>
+            </ol>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Core Services & Dependencies -->
+<div class="grid-2" style="margin-bottom:20px;">
+    <div class="card">
+        <div class="card-header"><span class="card-title">ML &amp; Reporting Services</span></div>
+        <table class="wg-table kv-table">
+            <tr>
+                <td>ML Clustering</td>
+                <td><span class="badge badge-{{ health.ml.status.lower() }}">{{ health.ml.status }}</span> {{ health.ml.message }}</td>
+            </tr>
+            <tr>
+                <td>PDF Generation</td>
+                <td><span class="badge badge-{{ health.pdf.status.lower() }}">{{ health.pdf.status }}</span> {{ health.pdf.message }}</td>
+            </tr>
+            <tr>
+                <td>Active Scanning</td>
+                <td><span class="badge badge-info">{{ 'Enabled' if health.flask.active_scan_enabled else 'Disabled (safe default)' }}</span></td>
+            </tr>
+        </table>
+    </div>
+    <div class="card">
+        <div class="card-header"><span class="card-title">Database Tables</span></div>
+        <p class="text-muted" style="font-size:12px; margin-bottom:10px;">{{ health.database.message }}</p>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            {% for tbl in health.database.tables %}
+            <span class="badge badge-info text-mono">{{ tbl }}</span>
+            {% endfor %}
+        </div>
+        <p class="text-muted" style="font-size:11px; margin-top:12px;">
+            Note: WebGuard remains fully usable for target management, remediation guides, evidence,
+            ML reference clustering, and PDF reports even when Nmap or ZAP are not installed.
+        </p>
+    </div>
+</div>
+
+<div class="card" style="padding:0;">
+    <div class="card-header" style="padding:16px 20px;">
+        <span class="card-title">Python Dependencies</span>
+    </div>
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead>
+                <tr><th>Package</th><th>Purpose</th><th>Version</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for dep in health.dependencies %}
+                <tr>
+                    <td class="text-mono">{{ dep.name }}</td>
+                    <td class="text-muted">{{ dep.purpose }}</td>
+                    <td class="text-mono">{{ dep.version }}</td>
+                    <td><span class="badge badge-{{ dep.status.lower() }}">{{ dep.status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var csrfToken = "{{ csrf_token() }}";
+    var out = document.getElementById("healthTestResult");
+
+    function showResult(ok, title, detail) {
+        out.className = "flash " + (ok ? "success" : "warning");
+        out.textContent = "";
+        var strong = document.createElement("strong");
+        strong.textContent = title + ": ";
+        out.appendChild(strong);
+        var span = document.createElement("span");
+        span.textContent = detail;
+        out.appendChild(span);
+        out.style.display = "flex";
+    }
+
+    function runCheck(url, label, btn) {
+        var orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Testing...";
+        fetch(url, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRFToken": csrfToken }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            var ok = Boolean(data.installed || data.api_connected);
+            showResult(ok, label + " (" + (data.status || data.api_status || "Checked") + ")", data.message || "");
+        })
+        .catch(function () {
+            showResult(false, label, "Request failed. Please refresh the page.");
+        })
+        .finally(function () {
+            btn.disabled = false;
+            btn.textContent = orig;
+        });
+    }
+
+    var nmapBtn = document.getElementById("btnTestNmap");
+    var zapBtn = document.getElementById("btnTestZap");
+    if (nmapBtn) nmapBtn.addEventListener("click", function () { runCheck("{{ url_for('system_health.test_nmap') }}", "Nmap Check", nmapBtn); });
+    if (zapBtn) zapBtn.addEventListener("click", function () { runCheck("{{ url_for('system_health.test_zap') }}", "ZAP API Check", zapBtn); });
+})();
+</script>
+{% endblock %}

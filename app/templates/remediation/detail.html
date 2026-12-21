@@ -1,0 +1,84 @@
+{# app/templates/remediation/detail.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}{{ guide.title }} — Remediation{% endblock %}
+{% block page_title %}Remediation Guide{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <a href="{{ url_for('remediation.index') }}">Remediation Center</a>
+    <span class="crumb-sep">/</span>
+    <span>{{ guide.title }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ guide.title }}</h1>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+            <span class="badge badge-info">{{ guide.cwe }}</span>
+            <span class="badge badge-info">{{ guide.owasp }}</span>
+            <span class="badge badge-warning">Typical: {{ guide.severity_typical }}</span>
+        </div>
+    </div>
+    <a href="{{ url_for('remediation.index') }}" class="btn btn-secondary">← All Guides</a>
+</div>
+
+<div class="grid-2" style="margin-bottom:18px;">
+    <div class="card">
+        <div class="card-header"><span class="card-title">1. What It Means</span></div>
+        <p style="font-size:13px; line-height:1.7;">{{ guide.summary }}</p>
+        <div class="card-header" style="margin-top:14px;"><span class="card-title">2. Why It Matters</span></div>
+        <p style="font-size:13px; line-height:1.7; color:var(--text-secondary);">{{ guide.why_it_matters }}</p>
+    </div>
+    <div class="card">
+        <div class="card-header"><span class="card-title">3. Root Cause &amp; Safe Abuse Context</span></div>
+        <p style="font-size:13px; line-height:1.7;"><strong>Root Cause:</strong> {{ guide.root_cause }}</p>
+        <p style="font-size:13px; line-height:1.7; margin-top:10px; color:var(--text-secondary);">{{ guide.safe_abuse_explanation }}</p>
+        <div class="card-header" style="margin-top:14px;"><span class="card-title">4. Potential Impact</span></div>
+        <p style="font-size:13px; line-height:1.7; color:#fca5a5;">{{ guide.impact }}</p>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:18px;">
+    <div class="card">
+        <div class="card-header"><span class="card-title" style="color:var(--red);">5. Vulnerable Pattern (Avoid)</span></div>
+        <pre class="code-block unsafe">{{ guide.vulnerable_code }}</pre>
+    </div>
+    <div class="card">
+        <div class="card-header"><span class="card-title" style="color:var(--green);">6. Secure Pattern (Recommended)</span></div>
+        <pre class="code-block safe">{{ guide.secure_code }}</pre>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:18px;">
+    <div class="card">
+        <div class="card-header"><span class="card-title">7. Step-by-Step Remediation</span></div>
+        <ol style="margin-left:18px; line-height:1.85; font-size:13px;">
+            {% for step in guide.recommended_fix %}
+            <li>{{ step }}</li>
+            {% endfor %}
+        </ol>
+        <div style="margin-top:14px; padding:12px; border-radius:6px; background:var(--bg-secondary); font-size:12px;">
+            <strong>Recommended Configuration:</strong>
+            <div class="text-mono" style="margin-top:4px; white-space:pre-wrap; color:var(--cyan);">{{ guide.config_recommendation }}</div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><span class="card-title">8. How to Verify the Fix</span></div>
+        <ol style="margin-left:18px; line-height:1.85; font-size:13px;">
+            {% for vstep in guide.verification_steps %}
+            <li>{{ vstep }}</li>
+            {% endfor %}
+        </ol>
+        <div class="card-header" style="margin-top:16px;"><span class="card-title">9. Official References</span></div>
+        <ul style="margin-left:18px; line-height:1.9; font-size:13px;">
+            {% for label, url in guide.references %}
+            <li><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} ↗</a></li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}

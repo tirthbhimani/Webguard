@@ -1,0 +1,128 @@
+{# app/templates/ml_insights/index.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}ML Insights{% endblock %}
+{% block page_title %}ML Vulnerability Clustering{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <span>ML Insights</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>ML Vulnerability Clustering Insights</h1>
+        <p>Unsupervised TF-IDF + K-Means grouping of similar finding descriptions</p>
+    </div>
+</div>
+
+<div class="flash info" style="margin-bottom:20px;">
+    <strong>Important Honesty Note:</strong> TF-IDF + K-Means groups findings with similar wording.
+    It does <strong>not</strong> detect, prove, or confirm vulnerabilities, and no classification accuracy
+    percentage is claimed because unsupervised clustering operates without ground-truth evaluation labels.
+</div>
+
+<!-- User Scan Findings Clustering -->
+<div class="card" style="margin-bottom:20px;">
+    <div class="card-header">
+        <span class="card-title">Your Stored Findings Clustering</span>
+        <span class="badge badge-info" style="margin-left:auto;">{{ user_clustering.n_samples }} finding(s)</span>
+    </div>
+    {% if user_clustering.ok %}
+    <div class="grid-2">
+        <div>
+            <canvas id="userClusterChart" height="200"></canvas>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+            {% for c in user_clustering.clusters %}
+            <div style="padding:12px; border:1px solid var(--border); border-radius:6px; background:var(--bg-secondary);">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="color:var(--cyan); font-size:13px;">{{ c.label }}</strong>
+                    <span class="badge badge-info">{{ c.size }} item(s)</span>
+                </div>
+                {% if c.representative_findings %}
+                <ul style="margin:6px 0 0 18px; font-size:12px; color:var(--text-secondary);">
+                    {% for f in c.representative_findings %}
+                    <li><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=f.id) }}">{{ f.name }}</a> ({{ f.severity }})</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <p class="text-muted">{{ user_clustering.reason }}</p>
+    {% endif %}
+</div>
+
+<!-- Traceable PBL Reference Dataset -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">Reference PBL Dataset Clustering Preview</span>
+        {% if dataset.exists %}
+        <span class="badge badge-connected" style="margin-left:auto;">{{ dataset.count }} curated rows</span>
+        {% endif %}
+    </div>
+    {% if dataset.exists %}
+    <p class="text-muted" style="font-size:12.5px; margin-bottom:14px;">
+        Source file: <code>ml/data/webguard_vulnerability_dataset.csv</code>.
+        Entries are explicitly labeled <code>curated_reference_taxonomy</code> (synthesized from public
+        OWASP Top 10 2021 / Cheat Sheets &amp; MITRE CWE definitions — <strong>NOT live scanner outputs</strong>).
+    </p>
+    {% if dataset.clustering and dataset.clustering.ok %}
+    <div class="grid-2" style="margin-bottom:16px;">
+        <div><canvas id="refClusterChart" height="220"></canvas></div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+            {% for c in dataset.clustering.clusters %}
+            <div style="padding:10px; border:1px solid var(--border); border-radius:6px; background:var(--bg-secondary);">
+                <div style="display:flex; justify-content:space-between;">
+                    <strong style="color:var(--green); font-size:12.5px;">{{ c.label }}</strong>
+                    <span class="badge badge-info">{{ c.size }}</span>
+                </div>
+                <div class="text-muted" style="font-size:11.5px; margin-top:4px;">
+                    {{ c.representative_titles | join(" · ") }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead><tr><th>ID</th><th>Title</th><th>Category</th><th>CWE</th><th>Origin</th></tr></thead>
+            <tbody>
+                {% for row in dataset.rows %}
+                <tr>
+                    <td class="text-muted">{{ row.id }}</td>
+                    <td>{{ row.title }}</td>
+                    <td class="text-muted">{{ row.category }}</td>
+                    <td class="text-mono">{{ row.cwe_id }}</td>
+                    <td><span class="badge badge-info">{{ row.data_origin }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted" style="font-size:11px; margin-top:8px;">Showing first {{ dataset.rows|length }} of {{ dataset.count }} entries.</p>
+    {% else %}
+    <p class="text-muted">Dataset file <code>ml/data/webguard_vulnerability_dataset.csv</code> not found.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  {% if user_clustering.ok %}
+  initClusterChart({{ user_clustering.clusters | tojson }}, "userClusterChart");
+  {% endif %}
+  {% if dataset.exists and dataset.clustering and dataset.clustering.ok %}
+  initClusterChart({{ dataset.clustering.clusters | tojson }}, "refClusterChart");
+  {% endif %}
+</script>
+{% endblock %}

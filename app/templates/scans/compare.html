@@ -1,0 +1,155 @@
+{# app/templates/scans/compare.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}Scan Comparison{% endblock %}
+{% block page_title %}Scan Comparison{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <a href="{{ url_for('scans.list_scans') }}">Scan History</a>
+    <span class="crumb-sep">/</span>
+    <span>Compare Scans</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Scan Comparison</h1>
+        <p>Compare two scans of the same target to track new, resolved, persistent, and changed findings</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+    <form method="GET" action="{{ url_for('scans.compare_scans') }}" class="filter-bar" style="margin-bottom:0;">
+        <div class="form-group" style="flex:1; min-width:220px;">
+            <label class="form-label" for="old_id">Baseline Scan (Older)</label>
+            <select id="old_id" name="old_id" required>
+                <option value="">— Select baseline scan —</option>
+                {% for s in scans %}
+                <option value="{{ s.id }}" {% if old_id == s.id %}selected{% endif %}>
+                    #{{ s.id }} · {{ s.target.name }} · {{ s.scan_type.upper() }} ({{ s.status }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="flex:1; min-width:220px;">
+            <label class="form-label" for="new_id">Comparison Scan (Newer)</label>
+            <select id="new_id" name="new_id" required>
+                <option value="">— Select newer scan —</option>
+                {% for s in scans %}
+                <option value="{{ s.id }}" {% if new_id == s.id %}selected{% endif %}>
+                    #{{ s.id }} · {{ s.target.name }} · {{ s.scan_type.upper() }} ({{ s.status }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">⇄ Compare</button>
+    </form>
+</div>
+
+{% if error %}
+<div class="flash warning" style="margin-bottom:18px;">{{ error }}</div>
+{% endif %}
+
+{% if comparison %}
+<div class="stat-grid-wide">
+    <div class="stat-card">
+        <div class="stat-label">New Findings</div>
+        <div class="stat-value red">{{ comparison.new_vulns | length }}</div>
+        <div class="text-muted" style="font-size:11px;">Only in Scan #{{ comparison.new_scan.id }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">No Longer Detected</div>
+        <div class="stat-value green">{{ comparison.resolved_vulns | length }}</div>
+        <div class="text-muted" style="font-size:11px;">Only in Scan #{{ comparison.old_scan.id }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Persistent</div>
+        <div class="stat-value amber">{{ comparison.recurring_vulns | length }}</div>
+        <div class="text-muted" style="font-size:11px;">Present in both scans</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Severity Changes</div>
+        <div class="stat-value cyan">{{ comparison.severity_changes | length }}</div>
+        <div class="text-muted" style="font-size:11px;">Changed risk level</div>
+    </div>
+</div>
+
+{% if comparison.severity_changes %}
+<div class="card" style="margin-bottom:18px;">
+    <div class="card-header"><span class="card-title">Severity Changes</span></div>
+    <table class="wg-table">
+        <thead><tr><th>Finding</th><th>Previous</th><th>Current</th></tr></thead>
+        <tbody>
+            {% for ch in comparison.severity_changes %}
+            <tr>
+                <td><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=ch.new_id) }}">{{ ch.name }}</a></td>
+                <td><span class="badge badge-info">{{ ch.old_severity }}</span></td>
+                <td><span class="badge badge-warning">{{ ch.new_severity }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<div class="grid-3">
+    <div class="card">
+        <div class="card-header"><span class="card-title" style="color:var(--red);">New ({{ comparison.new_vulns|length }})</span></div>
+        {% if comparison.new_vulns %}
+        <ul style="margin-left:16px; font-size:12.5px; line-height:1.8;">
+            {% for v in comparison.new_vulns %}
+            <li><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=v.id) }}">{{ v.name }}</a> ({{ v.severity }})</li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="text-muted" style="font-size:12.5px;">None.</p>{% endif %}
+    </div>
+    <div class="card">
+        <div class="card-header"><span class="card-title" style="color:var(--green);">Resolved / Absent ({{ comparison.resolved_vulns|length }})</span></div>
+        {% if comparison.resolved_vulns %}
+        <ul style="margin-left:16px; font-size:12.5px; line-height:1.8;">
+            {% for v in comparison.resolved_vulns %}
+            <li><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=v.id) }}">{{ v.name }}</a> ({{ v.severity }})</li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="text-muted" style="font-size:12.5px;">None.</p>{% endif %}
+    </div>
+    <div class="card">
+        <div class="card-header"><span class="card-title" style="color:var(--amber);">Persistent ({{ comparison.recurring_vulns|length }})</span></div>
+        {% if comparison.recurring_vulns %}
+        <ul style="margin-left:16px; font-size:12.5px; line-height:1.8;">
+            {% for v in comparison.recurring_vulns %}
+            <li><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=v.id) }}">{{ v.name }}</a> ({{ v.severity }})</li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="text-muted" style="font-size:12.5px;">None.</p>{% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% if recent_comparisons %}
+<div class="card" style="margin-top:20px; padding:0;">
+    <div class="card-header" style="padding:16px 20px;"><span class="card-title">Saved Comparisons</span></div>
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead><tr><th>Old Scan</th><th>New Scan</th><th>New</th><th>Resolved</th><th>Persistent</th><th>Date</th><th></th></tr></thead>
+            <tbody>
+                {% for rc in recent_comparisons %}
+                <tr>
+                    <td>#{{ rc.scan_id_old }}</td>
+                    <td>#{{ rc.scan_id_new }}</td>
+                    <td>{{ rc.new_findings }}</td>
+                    <td>{{ rc.resolved_findings }}</td>
+                    <td>{{ rc.recurring_findings }}</td>
+                    <td class="text-muted">{{ rc.compared_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td><a href="{{ url_for('scans.compare_scans', old_id=rc.scan_id_old, new_id=rc.scan_id_new) }}" class="btn btn-secondary btn-sm">Open</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

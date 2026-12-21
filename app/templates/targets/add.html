@@ -1,0 +1,87 @@
+{# app/templates/targets/add.html — supports Add & Edit. Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Target' if editing else 'Add Target' }}{% endblock %}
+{% block page_title %}{{ 'Edit Scan Target' if editing else 'Add Scan Target' }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <a href="{{ url_for('targets.list_targets') }}">Targets</a>
+    <span class="crumb-sep">/</span>
+    <span>{{ 'Edit' if editing else 'Add' }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ 'Edit Scan Target' if editing else 'Add Scan Target' }}</h1>
+        <p>Register a system you own or have explicit written authorization to assess</p>
+    </div>
+    <a href="{{ url_for('targets.list_targets') }}" class="btn btn-secondary">← Back</a>
+</div>
+
+<div class="card" style="max-width:640px;">
+    <div class="flash warning" style="margin-bottom:20px;">
+        ⚠ <strong>Legal reminder:</strong> Only add systems that you own or have explicit written
+        permission to test. For practice, use local labs like OWASP Juice Shop or DVWA.
+    </div>
+
+    <form method="POST"
+          action="{{ url_for('targets.edit_target', target_id=target.id) if editing else url_for('targets.add_target') }}"
+          novalidate>
+        {{ form.hidden_tag() }}
+
+        <div class="form-group">
+            {{ form.name.label }}
+            {{ form.name(placeholder="e.g. OWASP Juice Shop Local") }}
+            <div class="form-help">{{ form.name.description }}</div>
+            {% if form.name.errors %}
+                <div class="field-errors">
+                    {% for error in form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            {{ form.url.label }}
+            {{ form.url(placeholder="http://localhost:3000") }}
+            <div class="form-help">{{ form.url.description }}</div>
+            {% if form.url.errors %}
+                <div class="field-errors">
+                    {% for error in form.url.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="form-group">
+            {{ form.description.label }}
+            {{ form.description(placeholder="Optional scope or lab notes...") }}
+        </div>
+
+        <div class="form-group">
+            {{ form.authorization_note.label }}
+            {{ form.authorization_note(placeholder="e.g. Local Docker lab / Written approval") }}
+            <div class="form-help">{{ form.authorization_note.description }}</div>
+        </div>
+
+        <div class="form-group">
+            <div class="form-check">
+                {{ form.authorized() }}
+                {{ form.authorized.label }}
+            </div>
+            {% if form.authorized.errors %}
+                <div class="field-errors">
+                    {% for error in form.authorized.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        <div style="display:flex; gap:12px;">
+            {{ form.submit(class="btn btn-primary") }}
+            <a href="{{ url_for('targets.list_targets') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,94 @@
+{# app/templates/targets/list.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}Targets{% endblock %}
+{% block page_title %}Scan Targets{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <span>Targets</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Scan Targets</h1>
+        <p>Authorized systems registered for security assessment</p>
+    </div>
+    <a href="{{ url_for('targets.add_target') }}" class="btn btn-primary">+ Add Target</a>
+</div>
+
+{% if targets %}
+<div class="card" style="padding:0;">
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>URL</th>
+                    <th>Authorized</th>
+                    <th>Scans</th>
+                    <th>Added</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for target in targets %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('targets.view_target', target_id=target.id) }}">{{ target.name }}</a>
+                    </td>
+                    <td class="text-mono text-muted">{{ target.url }}</td>
+                    <td>
+                        {% if target.authorized %}
+                            <span class="badge badge-connected">✓ Yes</span>
+                        {% else %}
+                            <span class="badge badge-high">✗ No</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted">{{ target.scans.count() }}</td>
+                    <td class="text-muted">{{ target.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <a href="{{ url_for('targets.view_target', target_id=target.id) }}" class="btn btn-secondary btn-sm">View</a>
+                        <a href="{{ url_for('targets.edit_target', target_id=target.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                        <form method="POST"
+                              action="{{ url_for('targets.delete_target', target_id=target.id) }}"
+                              class="js-delete-target-form"
+                              data-target-name="{{ target.name }}"
+                              style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="empty-icon">🎯</div>
+        <h3>No targets yet</h3>
+        <p>Add your first authorized local lab target (e.g., OWASP Juice Shop) to get started.</p>
+        <a href="{{ url_for('targets.add_target') }}" class="btn btn-primary" style="margin-top:16px;">+ Add Target</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll(".js-delete-target-form").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+        var name = form.getAttribute("data-target-name") || "this target";
+        if (!window.confirm("Delete target '" + name + "'? Targets with historical scans are protected.")) {
+            e.preventDefault();
+        }
+    });
+});
+</script>
+{% endblock %}

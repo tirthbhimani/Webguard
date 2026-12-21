@@ -1,0 +1,246 @@
+{#
+  app/templates/dashboard.html
+  Security Dashboard — real DB metrics only.
+  Developed by Bhimani Hub.
+#}
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Security Dashboard</h1>
+        <p>Live posture overview computed directly from your stored assessment records</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ url_for('system_health.index') }}" class="btn btn-secondary">💚 System Health</a>
+        <a href="{{ url_for('scans.start_scan') }}" class="btn btn-primary">▶ Start Scan</a>
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="stat-grid-wide">
+    <div class="stat-card">
+        <div class="stat-label">Authorized Targets</div>
+        <div class="stat-value cyan">{{ stats.total_targets }}</div>
+        <div class="text-muted" style="font-size:11px;">Registered systems</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Scans</div>
+        <div class="stat-value cyan">{{ stats.total_scans }}</div>
+        <div class="text-muted" style="font-size:11px;">
+            {{ stats.completed_scans }} complete · {{ stats.failed_scans }} failed · {{ stats.running_scans }} active
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Findings</div>
+        <div class="stat-value amber">{{ stats.total_vulns }}</div>
+        <div class="text-muted" style="font-size:11px;">All severities</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Critical / High</div>
+        <div class="stat-value red">{{ stats.critical_high }}</div>
+        <div class="text-muted" style="font-size:11px;">Highest priority</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Open Remediation</div>
+        <div class="stat-value amber">{{ stats.open_vulns }}</div>
+        <div class="text-muted" style="font-size:11px;">Open or in progress</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Retested / Closed</div>
+        <div class="stat-value green">{{ stats.fixed_retested }}</div>
+        <div class="text-muted" style="font-size:11px;">Verified remediations</div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid-2" style="margin-bottom:20px;">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Severity Distribution</span>
+        </div>
+        {% if stats.total_vulns > 0 %}
+        <canvas id="severityChart" height="190"></canvas>
+        {% else %}
+        <div class="empty-state" style="padding:28px;">
+            <p>No findings recorded yet. Run an authorized scan to populate this chart.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">ML Description Clusters</span>
+            <a href="{{ url_for('ml_insights.index') }}" class="btn btn-secondary btn-sm" style="margin-left:auto;">Explore</a>
+        </div>
+        {% if ml_overview.ok %}
+        <canvas id="clusterChart" height="190"></canvas>
+        <p class="text-muted" style="font-size:11px; margin-top:8px;">
+            Unsupervised TF-IDF + K-Means grouping of text similarity — not vulnerability proof or severity scoring.
+        </p>
+        {% else %}
+        <div class="empty-state" style="padding:28px;">
+            <p>{{ ml_overview.reason }}</p>
+            <a href="{{ url_for('ml_insights.index') }}" class="btn btn-secondary btn-sm" style="margin-top:10px;">
+                View Reference Dataset
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Target Risk Overview -->
+<div class="card" style="padding:0; margin-bottom:20px;">
+    <div class="card-header" style="padding:16px 20px;">
+        <span class="card-title">Target Risk Overview</span>
+        <a href="{{ url_for('targets.list_targets') }}" class="btn btn-secondary btn-sm" style="margin-left:auto;">Manage Targets</a>
+    </div>
+    {% if target_risk %}
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead>
+                <tr>
+                    <th>Target</th>
+                    <th>Scans</th>
+                    <th>Findings</th>
+                    <th>Crit/High</th>
+                    <th>Open</th>
+                    <th>Highest Risk</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in target_risk %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('targets.view_target', target_id=row.target.id) }}">{{ row.target.name }}</a>
+                        <div class="text-muted text-mono" style="font-size:11px;">{{ row.target.url }}</div>
+                    </td>
+                    <td>{{ row.scans }}</td>
+                    <td>{{ row.total }}</td>
+                    <td>{{ row.critical + row.high }}</td>
+                    <td>{{ row.open }}</td>
+                    <td>
+                        {% set rl = row.risk_level.lower() %}
+                        {% if rl == 'critical' %}
+                            <span class="badge badge-critical">Critical</span>
+                        {% elif rl == 'high' %}
+                            <span class="badge badge-high">High</span>
+                        {% elif rl == 'medium' %}
+                            <span class="badge badge-medium">Medium</span>
+                        {% elif rl == 'low' %}
+                            <span class="badge badge-low">Low</span>
+                        {% else %}
+                            <span class="badge badge-info">None</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:24px;">
+        <p>No targets yet. <a href="{{ url_for('targets.add_target') }}">Add your first authorized target</a>.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Recent Scans & Recent Findings -->
+<div class="grid-2" style="margin-bottom:20px;">
+    <div class="card" style="padding:0;">
+        <div class="card-header" style="padding:16px 20px;">
+            <span class="card-title">Recent Scans</span>
+            <a href="{{ url_for('scans.list_scans') }}" class="btn btn-secondary btn-sm" style="margin-left:auto;">View All</a>
+        </div>
+        {% if recent_scans %}
+        <div class="table-responsive">
+            <table class="wg-table">
+                <thead>
+                    <tr><th>#</th><th>Target</th><th>Type</th><th>Status</th><th>Findings</th></tr>
+                </thead>
+                <tbody>
+                    {% for scan in recent_scans %}
+                    <tr>
+                        <td class="text-muted">{{ scan.id }}</td>
+                        <td><a href="{{ url_for('scans.view_scan', scan_id=scan.id) }}">{{ scan.target.name }}</a></td>
+                        <td><span class="badge badge-info">{{ scan.scan_type.upper() }}</span></td>
+                        <td><span class="status-dot {{ scan.status.lower() }}"></span> {{ scan.status }}</td>
+                        <td>{{ scan.vulnerabilities.count() }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="padding:24px; color:var(--text-muted); text-align:center; font-size:13px;">
+            No scans yet. <a href="{{ url_for('scans.start_scan') }}">Start a scan</a>.
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card" style="padding:0;">
+        <div class="card-header" style="padding:16px 20px;">
+            <span class="card-title">Recent Findings</span>
+            <a href="{{ url_for('vulnerabilities.list_vulns') }}" class="btn btn-secondary btn-sm" style="margin-left:auto;">View All</a>
+        </div>
+        {% if recent_vulns %}
+        <div class="table-responsive">
+            <table class="wg-table">
+                <thead>
+                    <tr><th>Finding</th><th>Severity</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    {% for v in recent_vulns %}
+                    <tr>
+                        <td><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=v.id) }}">{{ v.name }}</a></td>
+                        <td>
+                            {% set s = v.severity.lower() %}
+                            <span class="badge badge-{{ s if s in ('critical','high','medium','low') else 'info' }}">
+                                {{ v.severity }}
+                            </span>
+                        </td>
+                        <td class="text-muted">{{ v.status }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="padding:24px; color:var(--text-muted); text-align:center; font-size:13px;">
+            No findings recorded yet.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card">
+    <div class="card-header"><span class="card-title">Quick Actions</span></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ url_for('targets.add_target') }}" class="btn btn-primary">🎯 Add Target</a>
+        <a href="{{ url_for('scans.start_scan') }}" class="btn btn-primary">▶ Start Scan</a>
+        <a href="{{ url_for('remediation.index') }}" class="btn btn-secondary">🩹 Remediation Center</a>
+        <a href="{{ url_for('scans.compare_scans') }}" class="btn btn-secondary">⇄ Compare Scans</a>
+        <a href="{{ url_for('reports.list_reports') }}" class="btn btn-secondary">📄 PDF Reports</a>
+        <a href="{{ url_for('system_health.index') }}" class="btn btn-secondary">💚 System Health</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if stats.total_vulns > 0 or ml_overview.ok %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  {% if stats.total_vulns > 0 %}
+  initSeverityChart({{ severity_counts | tojson }}, "severityChart");
+  {% endif %}
+  {% if ml_overview.ok %}
+  initClusterChart({{ ml_overview.clusters | tojson }}, "clusterChart");
+  {% endif %}
+</script>
+{% endif %}
+{% endblock %}

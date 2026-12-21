@@ -1,0 +1,84 @@
+{# app/templates/targets/view.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}{{ target.name }}{% endblock %}
+{% block page_title %}Target: {{ target.name }}{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <a href="{{ url_for('targets.list_targets') }}">Targets</a>
+    <span class="crumb-sep">/</span>
+    <span>{{ target.name }}</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ target.name }}</h1>
+        <p class="text-mono">{{ target.url }}</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ url_for('targets.edit_target', target_id=target.id) }}" class="btn btn-secondary">Edit</a>
+        <a href="{{ url_for('scans.start_scan') }}" class="btn btn-primary">▶ Start Scan</a>
+        <a href="{{ url_for('targets.list_targets') }}" class="btn btn-secondary">← Targets</a>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+    <div class="card-header">
+        <span class="card-title">Target Details</span>
+        {% if target.authorized %}
+            <span class="badge badge-connected" style="margin-left:auto;">Authorized</span>
+        {% else %}
+            <span class="badge badge-high" style="margin-left:auto;">Not Authorized</span>
+        {% endif %}
+    </div>
+    <table class="wg-table kv-table">
+        <tr><td>URL</td><td class="text-mono">{{ target.url }}</td></tr>
+        <tr><td>Description</td><td>{{ target.description or '—' }}</td></tr>
+        <tr><td>Authorization Basis</td><td>{{ target.authorization_note or '—' }}</td></tr>
+        <tr><td>Added</td><td>{{ target.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td></tr>
+        <tr><td>Total Scans</td><td>{{ scans | length }}</td></tr>
+    </table>
+</div>
+
+<div class="card" style="padding:0;">
+    <div class="card-header" style="padding:16px 20px;">
+        <span class="card-title">Target Scan History</span>
+        {% if scans | length >= 2 %}
+        <a href="{{ url_for('scans.compare_scans', old_id=scans[1].id, new_id=scans[0].id) }}"
+           class="btn btn-secondary btn-sm" style="margin-left:auto;">⇄ Compare Latest 2</a>
+        {% endif %}
+    </div>
+    {% if scans %}
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead>
+                <tr><th>#</th><th>Type</th><th>Status</th><th>Created</th><th>Findings</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for scan in scans %}
+                <tr>
+                    <td class="text-muted">{{ scan.id }}</td>
+                    <td><span class="badge badge-info">{{ scan.scan_type.upper() }}</span></td>
+                    <td><span class="status-dot {{ scan.status.lower() }}"></span> {{ scan.status }}</td>
+                    <td class="text-muted">{{ scan.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ scan.vulnerabilities.count() }}</td>
+                    <td><a href="{{ url_for('scans.view_scan', scan_id=scan.id) }}" class="btn btn-secondary btn-sm">View</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <h3>No scans yet</h3>
+        <p>Start an authorized Nmap or OWASP ZAP scan from the Scan Center.</p>
+        <a href="{{ url_for('scans.start_scan') }}" class="btn btn-primary" style="margin-top:12px;">▶ Go to Scan Center</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

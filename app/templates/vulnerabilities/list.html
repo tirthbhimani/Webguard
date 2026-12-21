@@ -1,0 +1,155 @@
+{# app/templates/vulnerabilities/list.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}Vulnerabilities{% endblock %}
+{% block page_title %}Vulnerability Intelligence{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <span>Vulnerabilities</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Vulnerabilities</h1>
+        <p>Filter, prioritize, and track remediation across all findings</p>
+    </div>
+    <a href="{{ url_for('remediation.index') }}" class="btn btn-secondary">🩹 Remediation Center</a>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+    <form method="GET" action="{{ url_for('vulnerabilities.list_vulns') }}" class="filter-bar" style="margin-bottom:0;">
+        <div class="form-group" style="flex:2; min-width:190px;">
+            <label class="form-label" for="q">Search</label>
+            <input id="q" type="text" name="q" value="{{ search_query }}" placeholder="Title, CWE, URL, description...">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="severity">Severity</label>
+            <select id="severity" name="severity">
+                <option value="">All</option>
+                {% for s in all_severities %}
+                <option value="{{ s }}" {% if severity_filter == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="status">Status</label>
+            <select id="status" name="status">
+                <option value="">All</option>
+                {% for st in all_statuses %}
+                <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="target_id">Target</label>
+            <select id="target_id" name="target_id">
+                <option value="">All</option>
+                {% for t in targets %}
+                <option value="{{ t.id }}" {% if target_filter == t.id %}selected{% endif %}>{{ t.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="source">Scanner</label>
+            <select id="source" name="source">
+                <option value="">All</option>
+                <option value="nmap" {% if source_filter == 'nmap' %}selected{% endif %}>Nmap</option>
+                <option value="zap" {% if source_filter == 'zap' %}selected{% endif %}>OWASP ZAP</option>
+                <option value="manual" {% if source_filter == 'manual' %}selected{% endif %}>Manual</option>
+            </select>
+        </div>
+        {% if categories %}
+        <div class="form-group">
+            <label class="form-label" for="category">Category</label>
+            <select id="category" name="category">
+                <option value="">All</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if category_filter == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="form-group">
+            <label class="form-label" for="sort">Sort</label>
+            <select id="sort" name="sort">
+                <option value="severity" {% if sort_by == 'severity' %}selected{% endif %}>Severity</option>
+                <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option>
+                <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Oldest</option>
+                <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Title</option>
+                <option value="status" {% if sort_by == 'status' %}selected{% endif %}>Status</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+        <a href="{{ url_for('vulnerabilities.list_vulns') }}" class="btn btn-secondary btn-sm">Reset</a>
+    </form>
+</div>
+
+{% if vulns %}
+<div class="card" style="padding:0;">
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Severity</th>
+                    <th>Classification</th>
+                    <th>Source</th>
+                    <th>CWE</th>
+                    <th>Status</th>
+                    <th>Found</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for vuln in vulns %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=vuln.id) }}">{{ vuln.name }}</a>
+                        {% if vuln.affected_url %}
+                        <div class="text-muted text-mono truncate" style="font-size:11px; max-width:260px;">{{ vuln.affected_url }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% set s = vuln.severity.lower() %}
+                        <span class="badge badge-{{ s if s in ('critical','high','medium','low') else 'info' }}">{{ vuln.severity }}</span>
+                    </td>
+                    <td class="text-muted" style="font-size:12px;">{{ vuln.finding_classification or 'Potential' }}</td>
+                    <td><span class="badge badge-info">{{ (vuln.scanner_source or 'legacy').upper() }}</span></td>
+                    <td class="text-mono text-muted">{{ vuln.cwe_id or '—' }}</td>
+                    <td class="text-muted">{{ vuln.status }}</td>
+                    <td class="text-muted">{{ vuln.found_at.strftime('%Y-%m-%d') }}</td>
+                    <td><a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=vuln.id) }}" class="btn btn-secondary btn-sm">Detail</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if pagination.pages > 1 %}
+<div class="pagination">
+    <span>Showing page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} total findings)</span>
+    <div class="pagination-links">
+        {% if pagination.has_prev %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('vulnerabilities.list_vulns', page=pagination.prev_num, severity=severity_filter, status=status_filter, target_id=target_filter, category=category_filter, source=source_filter, classification=class_filter, q=search_query, sort=sort_by) }}">← Prev</a>
+        {% endif %}
+        {% if pagination.has_next %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('vulnerabilities.list_vulns', page=pagination.next_num, severity=severity_filter, status=status_filter, target_id=target_filter, category=category_filter, source=source_filter, classification=class_filter, q=search_query, sort=sort_by) }}">Next →</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="empty-icon">⚠</div>
+        <h3>No vulnerabilities found</h3>
+        <p>Adjust your filters or run an authorized scan to populate findings.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

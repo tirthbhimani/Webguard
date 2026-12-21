@@ -1,0 +1,93 @@
+{#
+  app/templates/http_analysis/view.html
+  =======================================
+  Displays captured HTTP request/response data for a vulnerability.
+  Also allows manual entry/editing of request and response text.
+  Developed by Bhimani Hub.
+#}
+{% extends "base.html" %}
+
+{% block title %}HTTP Analysis — {{ vuln.name }}{% endblock %}
+{% block page_title %}HTTP Analysis{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1>HTTP Analysis</h1>
+        <p style="font-size:13px; color:var(--text-muted);">
+            Vulnerability: <strong>{{ vuln.name }}</strong>
+        </p>
+    </div>
+    <a href="{{ url_for('vulnerabilities.view_vuln', vuln_id=vuln.id) }}"
+       class="btn btn-secondary">← Back to Finding</a>
+</div>
+
+<!-- Captured data notice -->
+{% if vuln.request_data or vuln.response_data %}
+<div class="card" style="border-color:var(--cyan);">
+    <div class="card-header">
+        <span class="card-title" style="color:var(--cyan);">Captured HTTP Data</span>
+    </div>
+
+    {% if vuln.request_data %}
+    <div style="margin-bottom:16px;">
+        <div class="card-header" style="border:none; padding:0 0 8px 0;">
+            <span style="font-size:12px; color:var(--text-muted); font-weight:600;">REQUEST</span>
+        </div>
+        <pre style="background:var(--bg-secondary); padding:14px; border-radius:4px;
+                    font-size:11px; overflow-x:auto; color:var(--text-primary);
+                    max-height:300px; overflow-y:auto; white-space:pre-wrap; word-break:break-all;">{{ vuln.request_data }}</pre>
+    </div>
+    {% endif %}
+
+    {% if vuln.response_data %}
+    <div>
+        <div class="card-header" style="border:none; padding:0 0 8px 0;">
+            <span style="font-size:12px; color:var(--text-muted); font-weight:600;">RESPONSE / EVIDENCE</span>
+        </div>
+        <pre style="background:var(--bg-secondary); padding:14px; border-radius:4px;
+                    font-size:11px; overflow-x:auto; color:var(--text-primary);
+                    max-height:300px; overflow-y:auto; white-space:pre-wrap; word-break:break-all;">{{ vuln.response_data }}</pre>
+    </div>
+    {% endif %}
+</div>
+{% else %}
+<div class="card">
+    <p style="color:var(--text-muted); font-size:13px;">
+        No captured HTTP data for this finding.
+        ZAP scans populate this automatically; you can also enter it manually below.
+    </p>
+</div>
+{% endif %}
+
+<!-- Manual entry / edit form -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">Manual HTTP Data Entry</span>
+    </div>
+    <p style="font-size:12px; color:var(--text-muted); margin-bottom:16px;">
+        Paste raw HTTP request/response text captured during manual testing.
+    </p>
+    <form method="POST" action="{{ url_for('http_analysis.save', vuln_id=vuln.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-group">
+            <label class="form-label" for="request_data">HTTP Request</label>
+            <textarea id="request_data" name="request_data" rows="8"
+                      placeholder="GET /path HTTP/1.1&#10;Host: example.com&#10;…"
+                      style="font-family:var(--font-mono); font-size:11px;">{{ vuln.request_data or '' }}</textarea>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="response_data">HTTP Response / Evidence</label>
+            <textarea id="response_data" name="response_data" rows="8"
+                      placeholder="HTTP/1.1 200 OK&#10;Content-Type: text/html&#10;…"
+                      style="font-family:var(--font-mono); font-size:11px;">{{ vuln.response_data or '' }}</textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary">💾 Save</button>
+    </form>
+</div>
+
+{% endblock %}

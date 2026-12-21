@@ -1,0 +1,104 @@
+{# app/templates/scans/start.html — Scan Center. Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}Scan Center{% endblock %}
+{% block page_title %}Scan Center{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <span>Scan Center</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Scan Center</h1>
+        <p>Launch a passive web or port discovery scan against an explicitly authorized target</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ url_for('system_health.index') }}" class="btn btn-secondary">💚 Tool Health</a>
+        <a href="{{ url_for('scans.list_scans') }}" class="btn btn-secondary">← Scan History</a>
+    </div>
+</div>
+
+<!-- Live Tool Readiness Banner -->
+<div class="grid-2" style="margin-bottom:18px;">
+    <div class="card" style="padding:14px 18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>Nmap Port Scanner</strong>
+            <span class="badge badge-{{ nmap_health.status.lower() }}">{{ nmap_health.status }}</span>
+        </div>
+        <div class="text-muted" style="font-size:12px; margin-top:4px;">{{ nmap_health.message }}</div>
+    </div>
+    <div class="card" style="padding:14px 18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>OWASP ZAP API</strong>
+            <span class="badge badge-{{ zap_health.api_status.lower() }}">{{ zap_health.api_status }}</span>
+        </div>
+        <div class="text-muted" style="font-size:12px; margin-top:4px;">{{ zap_health.message }}</div>
+    </div>
+</div>
+
+{% if not targets %}
+<div class="card">
+    <div class="empty-state">
+        <div class="empty-icon">🎯</div>
+        <h3>No authorized targets</h3>
+        <p>Add an authorized target (such as a local OWASP Juice Shop lab) before scanning.</p>
+        <a href="{{ url_for('targets.add_target') }}" class="btn btn-primary" style="margin-top:16px;">+ Add Target</a>
+    </div>
+</div>
+{% else %}
+<div class="card" style="border-color:var(--amber); margin-bottom:18px;">
+    <div class="card-header">
+        <span class="card-title" style="color:var(--amber);">⚠ Authorized &amp; Safe Scanning Policy</span>
+    </div>
+    <p style="font-size:13px; color:var(--text-secondary); line-height:1.7; margin:0;">
+        Only scan systems you own or have <strong>explicit written permission</strong> to test.
+        Active/destructive scanning is <strong>disabled by default</strong>.
+        Nmap uses balanced timing (<code>-T3</code>) and ZAP runs spider + passive scanning only.
+    </p>
+</div>
+
+<div class="card">
+    <div class="card-header"><span class="card-title">Scan Configuration</span></div>
+    <form method="POST" action="{{ url_for('scans.start_scan') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-group">
+            <label class="form-label" for="target_id">Authorized Target</label>
+            <select id="target_id" name="target_id" required>
+                <option value="">— Select an authorized target —</option>
+                {% for target in targets %}
+                <option value="{{ target.id }}">{{ target.name }} — {{ target.url }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="scan_type">Scanner Selection</label>
+            <select id="scan_type" name="scan_type" required>
+                <option value="">— Select scan type —</option>
+                <option value="nmap">Nmap — Port &amp; Service Discovery (non-intrusive -sV -T3)</option>
+                <option value="zap">OWASP ZAP — Spider + Passive Web Analysis</option>
+                <option value="full">Full — Nmap + ZAP (combined, separate outcomes tracked)</option>
+            </select>
+            <div class="form-hint">
+                If a required scanner is missing or stopped, the scan will honestly record FAILED with details instead of fabricating results.
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-check" style="cursor:pointer;">
+                <input type="checkbox" name="confirm_auth" value="1" required>
+                <span>I confirm I have explicit authorization to run this scan against the selected target.</span>
+            </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary">▶ Launch Scan</button>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

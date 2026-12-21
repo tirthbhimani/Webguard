@@ -1,0 +1,165 @@
+{#
+  app/templates/base.html
+  Shared SaaS layout — BHIMANI HUB WebGuard
+  Includes working mobile sidebar toggle & keyboard-accessible navigation.
+  Developed by Bhimani Hub.
+#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}WebGuard{% endblock %} | BHIMANI HUB WebGuard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/webguard.css') }}">
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+        <div class="sidebar-logo">
+            <div class="sidebar-logo-icon" aria-hidden="true">🛡</div>
+            <div class="sidebar-logo-text">
+                <div class="brand-name">BHIMANI HUB</div>
+                <div class="brand-sub">WebGuard</div>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section-label">Overview</div>
+            <a href="{{ url_for('dashboard.index') }}"
+               class="nav-item {% if request.endpoint in ('dashboard.index',) %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">◼</span> Dashboard
+            </a>
+            <a href="{{ url_for('targets.list_targets') }}"
+               class="nav-item {% if request.blueprint == 'targets' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">🎯</span> Targets
+            </a>
+
+            <div class="nav-section-label">Assessment</div>
+            <a href="{{ url_for('scans.start_scan') }}"
+               class="nav-item {% if request.endpoint == 'scans.start_scan' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">▶</span> Scan Center
+            </a>
+            <a href="{{ url_for('scans.list_scans') }}"
+               class="nav-item {% if request.endpoint in ('scans.list_scans', 'scans.view_scan') %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">🔍</span> Scan History
+            </a>
+            <a href="{{ url_for('scans.compare_scans') }}"
+               class="nav-item {% if request.endpoint == 'scans.compare_scans' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">⇄</span> Scan Comparison
+            </a>
+
+            <div class="nav-section-label">Intelligence</div>
+            <a href="{{ url_for('vulnerabilities.list_vulns') }}"
+               class="nav-item {% if request.blueprint == 'vulnerabilities' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">⚠</span> Vulnerabilities
+            </a>
+            <a href="{{ url_for('remediation.index') }}"
+               class="nav-item {% if request.blueprint == 'remediation' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">🩹</span> Remediation Center
+            </a>
+            <a href="{{ url_for('ml_insights.index') }}"
+               class="nav-item {% if request.blueprint == 'ml_insights' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">🧮</span> ML Insights
+            </a>
+
+            <div class="nav-section-label">Output &amp; System</div>
+            <a href="{{ url_for('evidence.list_evidence') }}"
+               class="nav-item {% if request.blueprint == 'evidence' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">📎</span> Evidence
+            </a>
+            <a href="{{ url_for('reports.list_reports') }}"
+               class="nav-item {% if request.blueprint == 'reports' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">📄</span> PDF Reports
+            </a>
+            <a href="{{ url_for('system_health.index') }}"
+               class="nav-item {% if request.blueprint == 'system_health' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">💚</span> System Health
+            </a>
+            <a href="{{ url_for('settings.index') }}"
+               class="nav-item {% if request.blueprint == 'settings' %}active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">⚙</span> Settings
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            Developed by <strong>Bhimani Hub</strong>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button type="button" class="sidebar-toggle" id="sidebarToggle"
+                        aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="sidebar">
+                    ☰
+                </button>
+                <div class="topbar-title">{% block page_title %}WebGuard{% endblock %}</div>
+            </div>
+            <div class="topbar-user">
+                {% if current_user.is_authenticated %}
+                    <div class="topbar-user-name">
+                        <div class="topbar-user-avatar" aria-hidden="true">
+                            {{ current_user.username[0].upper() }}
+                        </div>
+                        <span>{{ current_user.username }}</span>
+                    </div>
+                    <a href="{{ url_for('auth.logout') }}">Log out</a>
+                {% endif %}
+            </div>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-container" role="status" aria-live="polite">
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <main class="page-content">
+            {% block breadcrumbs %}{% endblock %}
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="app-footer">
+            <strong>BHIMANI HUB WebGuard</strong> &nbsp;·&nbsp; Developed by Bhimani Hub
+            &nbsp;·&nbsp; Authorized security testing only
+        </footer>
+    </div>
+</div>
+
+<script>
+(function () {
+    var toggle = document.getElementById("sidebarToggle");
+    var sidebar = document.getElementById("sidebar");
+    var overlay = document.getElementById("sidebarOverlay");
+    if (!toggle || !sidebar || !overlay) return;
+
+    function setOpen(open) {
+        sidebar.classList.toggle("open", open);
+        overlay.classList.toggle("open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    toggle.addEventListener("click", function () {
+        setOpen(!sidebar.classList.contains("open"));
+    });
+    overlay.addEventListener("click", function () {
+        setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && sidebar.classList.contains("open")) {
+            setOpen(false);
+        }
+    });
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

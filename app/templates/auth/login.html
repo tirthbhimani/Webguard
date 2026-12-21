@@ -1,0 +1,83 @@
+{#
+  app/templates/auth/login.html
+  ==============================
+  Professional login page — full-screen, no sidebar.
+  Developed by Bhimani Hub.
+#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In | BHIMANI HUB WebGuard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/webguard.css') }}">
+</head>
+<body>
+
+<div class="auth-page">
+    <div class="auth-box">
+
+        <!-- Brand identity -->
+        <div class="auth-logo">
+            <div class="auth-logo-icon">🛡</div>
+            <div class="brand-name">BHIMANI HUB</div>
+            <div class="brand-sub">WebGuard Security Platform</div>
+        </div>
+
+        <div class="auth-title">Sign in to your account</div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}" style="margin-bottom:16px;">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('auth.login') }}" novalidate>
+            {{ form.hidden_tag() }}
+
+            <div class="form-group">
+                {{ form.username.label }}
+                {{ form.username(placeholder="Username", autocomplete="username") }}
+                {% if form.username.errors %}
+                    <div class="field-errors">
+                        {% for e in form.username.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                {{ form.password.label }}
+                {{ form.password(placeholder="Password", autocomplete="current-password") }}
+                {% if form.password.errors %}
+                    <div class="field-errors">
+                        {% for e in form.password.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+                {{ form.remember_me() }}
+                <label for="{{ form.remember_me.id }}" style="text-transform:none; letter-spacing:normal; font-weight:400; color:var(--text-muted); cursor:pointer; margin:0;">
+                    Keep me signed in
+                </label>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg w-100" style="justify-content:center; margin-top:8px;">
+                Sign In →
+            </button>
+        </form>
+
+        <div class="auth-footer">
+            No account?
+            <a href="{{ url_for('auth.register') }}">Create one</a>
+            &nbsp;·&nbsp;
+            Developed by Bhimani Hub
+        </div>
+
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,100 @@
+{# app/templates/scans/list.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}Scan History{% endblock %}
+{% block page_title %}Scan History{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <span>Scan History</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Scan History</h1>
+        <p>All recorded scans across your authorized targets</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ url_for('scans.compare_scans') }}" class="btn btn-secondary">⇄ Compare Scans</a>
+        {% if current_user.is_admin %}
+        <form method="POST" action="{{ url_for('scans.recover_stuck') }}" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">↻ Recover Stuck</button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('scans.start_scan') }}" class="btn btn-primary">▶ Start New Scan</a>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card" style="margin-bottom:18px;">
+    <form method="GET" action="{{ url_for('scans.list_scans') }}" class="filter-bar" style="margin-bottom:0;">
+        <div class="form-group">
+            <label class="form-label" for="f_target">Target</label>
+            <select id="f_target" name="target_id">
+                <option value="">All targets</option>
+                {% for t in targets %}
+                <option value="{{ t.id }}" {% if target_filter == t.id %}selected{% endif %}>{{ t.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="f_status">Status</label>
+            <select id="f_status" name="status">
+                <option value="">All statuses</option>
+                {% for st in ('PENDING','RUNNING','COMPLETE','FAILED','TIMEOUT','CANCELLED') %}
+                <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <a href="{{ url_for('scans.list_scans') }}" class="btn btn-secondary btn-sm">Reset</a>
+    </form>
+</div>
+
+{% if scans %}
+<div class="card" style="padding:0;">
+    <div class="table-responsive">
+        <table class="wg-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Target</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Started / Created</th>
+                    <th>Completed</th>
+                    <th>Findings</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for scan in scans %}
+                <tr>
+                    <td class="text-muted">{{ scan.id }}</td>
+                    <td><a href="{{ url_for('targets.view_target', target_id=scan.target_id) }}">{{ scan.target.name }}</a></td>
+                    <td><span class="badge badge-info">{{ scan.scan_type.upper() }}</span></td>
+                    <td><span class="status-dot {{ scan.status.lower() }}"></span> {{ scan.status }}</td>
+                    <td class="text-muted">{{ (scan.started_at or scan.created_at).strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td class="text-muted">{{ scan.completed_at.strftime('%Y-%m-%d %H:%M') if scan.completed_at else '—' }}</td>
+                    <td>{{ scan.vulnerabilities.count() }}</td>
+                    <td><a href="{{ url_for('scans.view_scan', scan_id=scan.id) }}" class="btn btn-secondary btn-sm">Details</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <h3>No matching scans</h3>
+        <p>Start a scan from the Scan Center or clear your filters.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

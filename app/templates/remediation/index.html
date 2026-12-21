@@ -1,0 +1,60 @@
+{# app/templates/remediation/index.html — Developed by Bhimani Hub. #}
+{% extends "base.html" %}
+{% block title %}Remediation Center{% endblock %}
+{% block page_title %}Remediation Center{% endblock %}
+
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <span class="crumb-sep">/</span>
+    <span>Remediation Center</span>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Remediation Center</h1>
+        <p>Practical fix guidance, vulnerable vs secure code comparisons, and verification steps</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+    <form method="GET" action="{{ url_for('remediation.index') }}" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search by vulnerability, CWE (e.g. CWE-89), or OWASP..." style="flex:1; min-width:240px;">
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        {% if search_query %}
+        <a href="{{ url_for('remediation.index') }}" class="btn btn-secondary btn-sm">Clear</a>
+        {% endif %}
+    </form>
+    <p class="text-muted" style="font-size:11px; margin-top:10px;">
+        Guidance is educational and does not automatically resolve every instance. Always tailor and verify fixes in your specific codebase.
+    </p>
+</div>
+
+{% if guides %}
+<div class="grid-3">
+    {% for g in guides %}
+    <div class="remediation-card">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-info">{{ g.cwe }}</span>
+            <span class="badge badge-warning">{{ g.severity_typical }}</span>
+        </div>
+        <h3 style="font-size:15px; margin-top:4px;">{{ g.title }}</h3>
+        <div class="text-muted" style="font-size:11px;">{{ g.owasp }}</div>
+        <p class="text-muted" style="font-size:12.5px; flex:1;">{{ g.summary }}</p>
+        <a href="{{ url_for('remediation.detail', slug=g.slug) }}" class="btn btn-secondary btn-sm" style="align-self:flex-start; margin-top:6px;">
+            Open Guide →
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <h3>No matching remediation guides</h3>
+        <p>Try searching for SQL, XSS, CSRF, Headers, Cookie, TLS, or Path Traversal.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
